@@ -438,7 +438,7 @@ class TestMetricsEndpoint:
 
 
 class TestProductionReadinessAndSecurity:
-    """Tests for Kubernetes readiness probes, security headers, and rate limiting."""
+    """Tests for readiness probes, security headers, and rate limiting."""
 
     def test_readiness_probe_success(self, client):
         """Readiness returns 200 and model_loaded=True once model is ready."""

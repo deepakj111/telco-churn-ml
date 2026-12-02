@@ -54,8 +54,8 @@ class TestLoadRawData:
         with pytest.raises(FileNotFoundError, match="Data file not found"):
             load_raw_data("/nonexistent/path/churn.csv")
 
-    def test_error_message_includes_dvc_hint(self):
-        with pytest.raises(FileNotFoundError, match="dvc pull"):
+    def test_error_message_includes_data_dir_hint(self):
+        with pytest.raises(FileNotFoundError, match="data/raw"):
             load_raw_data("/nonexistent/path/churn.csv")
 
     def test_empty_file_raises_value_error(self, tmp_path):

@@ -11,7 +11,7 @@ Bengio, 2003), which accounts for this non-independence and produces
 valid p-values for CV model comparison.
 
 Why this matters:
-    A 0.02 AUC difference between LightGBM and FT-Transformer might be:
+    A small AUC difference between LightGBM and Logistic Regression might be:
     (a) A real, reproducible performance gap, OR
     (b) Random noise from the particular train/test splits.
     Without a statistical test, you cannot make this distinction.

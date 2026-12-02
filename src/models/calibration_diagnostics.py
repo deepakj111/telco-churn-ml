@@ -10,9 +10,6 @@ Good calibration is a PREREQUISITE for:
     - Cost-optimal threshold tuning (threshold.py assumes probabilities
       are on a meaningful scale — if P=0.7 actually means P=0.4, the
       cost-optimal threshold is wrong)
-    - Conformal prediction (conformal.py's coverage guarantee holds for
-      any model, but prediction set sizes are tighter with calibrated
-      probabilities)
     - Business risk tier assignment (schemas.py maps probability ranges
       to HIGH/MEDIUM/LOW — miscalibration makes these tiers lie)
 

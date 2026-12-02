@@ -18,8 +18,8 @@ logger = get_logger(__name__)
 class CostMatrixConfig:
     """Business cost model for threshold optimisation."""
 
-    false_negative_cost: float = 500.0
-    false_positive_cost: float = 20.0
+    false_negative_cost: float = 200.0
+    false_positive_cost: float = 50.0
 
 
 @dataclass

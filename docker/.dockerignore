@@ -9,8 +9,6 @@
 # Version control
 .git
 .gitignore
-.dvc
-.dvcignore
 
 # Virtual environments (we install fresh inside the container)
 .venv
@@ -44,9 +42,6 @@ docker/
 dist/
 build/
 /tmp
-
-# CatBoost training artifacts
-catboost_info/
 
 # Documentation
 README.md

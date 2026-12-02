@@ -14,7 +14,6 @@
 #   - lint and test run in parallel (independent).
 #   - build depends on both lint and test passing.
 #   - Poetry dependencies are cached to speed up repeated runs.
-#   - Secrets for MLflow/DagsHub are injected via GitHub repo secrets.
 # ============================================================================
 
 name: CI Pipeline

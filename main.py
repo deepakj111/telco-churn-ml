@@ -1,13 +1,11 @@
 """
-Unified Command-Line Interface (CLI) for Customer Churn MLOps.
+Unified Command-Line Interface (CLI) for telco-churn-ml.
 
-This module provides a command-line interface entrypoint for all
-lifecycle tasks across the platform:
-    1. train      — Execute full production Prefect training & calibration pipeline
-    2. retrain    — Evaluate drift triggers & run champion-challenger pipeline
-    3. monitor    — Generate comprehensive population stability and drift reports
-    4. benchmark  — Run cross-validation comparison across tabular models
-    5. serve      — Launch production FastAPI serving instance with Prometheus metrics
+Subcommands:
+    1. train      — Run training, adaptive calibration, threshold tuning, and audit
+    2. monitor    — Generate PSI, Chi-squared, and prediction drift report
+    3. benchmark  — Run 5-fold CV comparison across tabular models
+    4. serve      — Launch FastAPI serving API with Prometheus metrics
 
 Usage:
     poetry run python main.py train
@@ -71,8 +69,8 @@ def cmd_serve(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     """Build CLI argument parser."""
     parser = argparse.ArgumentParser(
-        prog="customer-churn-mlops",
-        description="Command-Line Interface for Customer Churn MLOps Pipeline.",
+        prog="telco-churn-ml",
+        description="Command-Line Interface for Telco Customer Churn ML Pipeline.",
     )
     subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
 

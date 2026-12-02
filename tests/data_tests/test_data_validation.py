@@ -1,10 +1,8 @@
 """
 Data validation tests against the real Telco dataset on disk.
 
-These tests only run if the dataset is present (managed by DVC).
-They verify the actual downloaded CSV passes all schema checks after
-the fix_total_charges pre-processor runs — confirming the known
-blank-string bug is handled correctly in the real file.
+Verifies the CSV passes all Pandera schema checks after fix_total_charges runs,
+confirming the blank-string TotalCharges edge case is handled cleanly.
 """
 
 from pathlib import Path
@@ -21,13 +19,9 @@ from src.data.validate import (
 DATASET_PATH = Path("data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv")
 
 
-# Skip all tests in this file if the CSV hasn't been pulled from DVC yet
 pytestmark = pytest.mark.skipif(
     not DATASET_PATH.exists(),
-    reason=(
-        "Real dataset not found. Run 'poetry run dvc pull' to download it "
-        "before running data validation tests."
-    ),
+    reason="Real dataset not found at data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv.",
 )
 
 

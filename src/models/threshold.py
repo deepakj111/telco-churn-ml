@@ -13,11 +13,10 @@ Two strategies are provided:
                                   and for comparing against the cost-optimal result.
 
 Why not just use 0.5?
-    Our cost matrix is asymmetric: FN costs 10× more than FP.
+    Our cost matrix is asymmetric (default 4× FN-to-FP ratio in model_config.yaml).
     A threshold of 0.5 maximises accuracy, not business value.
-    At 0.34 (typical result), recall improves from ~60% to ~78%
-    while precision drops only marginally — a net positive on the
-    cost function.
+    Lowering the threshold (e.g. ~0.31 on Telco churn) improves recall while
+    keeping precision balanced against outreach cost.
 
 Public API:
     find_cost_optimal_threshold(y_true, y_pred_proba)  → float

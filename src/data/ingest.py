@@ -53,8 +53,8 @@ def load_raw_data(path: str | Path) -> pd.DataFrame:
 
     if not path.exists():
         raise FileNotFoundError(
-            f"Data file not found: {path.resolve()}\n"
-            f"Run 'poetry run dvc pull' to download the dataset from DagsHub."
+            f"Data file not found: {path.resolve()}. "
+            "Ensure the Telco Churn CSV is present at data/raw/."
         )
 
     if path.stat().st_size == 0:
@@ -88,7 +88,7 @@ def load_for_training(path: str | Path = DEFAULT_RAW_PATH) -> pd.DataFrame:
     """
     Convenience wrapper for the training pipeline.
 
-    Loads the default Kaggle CSV from the DVC-managed data/raw/ directory.
+    Loads the default Kaggle/IBM CSV from the data/raw/ directory.
     The training pipeline and notebooks call this instead of load_raw_data()
     directly so the default path is defined in one place.
 
