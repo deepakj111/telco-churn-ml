@@ -151,27 +151,43 @@ def run_training_experiment(
         mlflow.log_metric("cv_std_roc_auc", cv_std)
         logger.info("CV ROC-AUC: %.4f ± %.4f", cv_mean, cv_std)
 
-        # 2. Fit uncalibrated pipeline for diagnostics/SHAP + OOF sigmoid calibration.
-        # Fitting CV calibration on X_train keeps X_val clean for thresholding.
+        # 2. Fit pipeline on training split; apply CV sigmoid calibration if needed.
+        # Regularized LightGBM trained with log-loss and scale_pos_weight=1 is often
+        # naturally well-calibrated (ECE < 0.05), avoiding unnecessary 5-fold wrapping.
         raw_pipeline = build_pipeline(params)
         raw_pipeline.fit(X_train, y_train)
 
-        calibrated_pipeline = CalibratedClassifierCV(
-            estimator=build_pipeline(params),
-            method="sigmoid",
-            cv=cv,
-        )
-        calibrated_pipeline.fit(X_train, y_train)
+        val_raw_proba = raw_pipeline.predict_proba(X_val)[:, 1]
+        from src.models.calibration_diagnostics import compute_ece
+
+        raw_val_ece = compute_ece(y_val.values, val_raw_proba)
+        if raw_val_ece > 0.05:
+            logger.info(
+                "Raw val ECE=%.4f > 0.05; applying 5-fold CV sigmoid calibration.",
+                raw_val_ece,
+            )
+            serving_pipeline: Any = CalibratedClassifierCV(
+                estimator=build_pipeline(params),
+                method="sigmoid",
+                cv=cv,
+            )
+            serving_pipeline.fit(X_train, y_train)
+        else:
+            logger.info(
+                "Raw val ECE=%.4f <= 0.05; keeping naturally calibrated pipeline.",
+                raw_val_ece,
+            )
+            serving_pipeline = raw_pipeline
 
         # 3. Tune decision threshold on untouched validation split
-        y_val_proba = calibrated_pipeline.predict_proba(X_val)[:, 1]
+        y_val_proba = serving_pipeline.predict_proba(X_val)[:, 1]
         optimal_threshold = find_cost_optimal_threshold(y_val.values, y_val_proba)
         f1_threshold = find_f1_optimal_threshold(y_val.values, y_val_proba)
         mlflow.log_metric("optimal_threshold", optimal_threshold)
         mlflow.log_metric("f1_threshold", f1_threshold)
 
         # 4. Unbiased evaluation on held-out test split
-        y_test_proba = calibrated_pipeline.predict_proba(X_test)[:, 1]
+        y_test_proba = serving_pipeline.predict_proba(X_test)[:, 1]
         test_metrics = evaluate(y_test.values, y_test_proba, optimal_threshold)
         _log_params_to_mlflow(raw_pipeline, cfg)
         _log_metrics_to_mlflow(test_metrics, prefix="test_")
@@ -221,10 +237,10 @@ def run_training_experiment(
 
         # 8. Log model to MLflow
         signature = infer_signature(
-            X_train, calibrated_pipeline.predict_proba(X_train)[:, 1]
+            X_train, serving_pipeline.predict_proba(X_train)[:, 1]
         )
         mlflow.sklearn.log_model(
-            sk_model=calibrated_pipeline,
+            sk_model=serving_pipeline,
             name="model",
             signature=signature,
             input_example=X_train.head(5),
@@ -251,7 +267,7 @@ def run_training_experiment(
     # Persist local serving artifacts and metrics summary
     models_dir = Path("models")
     models_dir.mkdir(parents=True, exist_ok=True)
-    joblib.dump(calibrated_pipeline, models_dir / "champion_pipeline.joblib")
+    joblib.dump(serving_pipeline, models_dir / "champion_pipeline.joblib")
 
     with open(models_dir / "model_metadata.json", "w", encoding="utf-8") as f:
         json.dump(final_metrics, f, indent=2)

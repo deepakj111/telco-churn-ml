@@ -1,8 +1,6 @@
 from unittest.mock import patch
 
 import numpy as np
-import pandas as pd
-from sklearn.pipeline import Pipeline
 
 from src.models.fairness_audit import (
     compute_demographic_parity,

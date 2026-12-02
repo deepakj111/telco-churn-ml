@@ -3,7 +3,7 @@ sklearn Pipeline factory for the churn prediction model.
 
 Builds a single serializable Pipeline object containing:
     1. feature_engineering : stateless FunctionTransformer(engineer_features)
-    2. preprocessor        : ColumnTransformer (OneHotEncoder + StandardScaler + passthrough)
+    2. preprocessor        : ColumnTransformer (OHE + StandardScaler + passthrough)
     3. classifier          : configured estimator (default: LGBMClassifier)
 """
 
@@ -59,7 +59,7 @@ def _build_pipeline_steps(classifier) -> list[tuple[str, object]]:
 
 
 def get_preprocessor() -> ColumnTransformer:
-    """Build the ColumnTransformer routing categorical, numerical, and binary columns."""
+    """Build the ColumnTransformer routing categorical, numeric, and binary cols."""
     categorical = get_categorical_features()
     numerical = get_numerical_features()
     binary = get_binary_features()
@@ -103,7 +103,7 @@ def get_preprocessor() -> ColumnTransformer:
 
 
 def build_pipeline(params: dict | None = None) -> Pipeline:
-    """Build an unfitted sklearn Pipeline using model_config.yaml and optional overrides."""
+    """Build an unfitted sklearn Pipeline from config and optional param overrides."""
     cfg = get_config()
     algo_name = getattr(cfg.model, "algorithm", "lightgbm").lower()
 

@@ -17,6 +17,7 @@ htmlcov/
 data/processed/*.parquet
 data/reference/*.parquet
 data/reference/*.json
+data/reference/*.npy
 !data/**/.gitkeep
 
 # Local MLflow & model artifacts

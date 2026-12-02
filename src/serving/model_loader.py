@@ -122,8 +122,7 @@ def _train_local_model() -> None:
 
     logger.info("Training local model fallback...")
 
-    from sklearn.calibration import CalibratedClassifierCV
-    from sklearn.model_selection import StratifiedKFold, train_test_split
+    from sklearn.model_selection import train_test_split
 
     from src.data.ingest import load_for_training
     from src.data.preprocess import run_preprocessing
@@ -153,22 +152,13 @@ def _train_local_model() -> None:
         stratify=y_trainval,
     )
 
-    cv = StratifiedKFold(
-        n_splits=cfg.training.cv_folds,
-        shuffle=True,
-        random_state=cfg.training.random_state,
-    )
-    calibrated_pipeline = CalibratedClassifierCV(
-        estimator=build_pipeline(),
-        method="sigmoid",
-        cv=cv,
-    )
-    calibrated_pipeline.fit(X_train, y_train)
+    pipeline = build_pipeline()
+    pipeline.fit(X_train, y_train)
 
-    y_val_proba = calibrated_pipeline.predict_proba(X_val)[:, 1]
+    y_val_proba = pipeline.predict_proba(X_val)[:, 1]
     threshold = find_cost_optimal_threshold(y_val.values, y_val_proba)
 
-    _pipeline = calibrated_pipeline
+    _pipeline = pipeline
     _threshold = threshold
     _model_info = {
         "model_name": cfg.model.registered_model_name,
