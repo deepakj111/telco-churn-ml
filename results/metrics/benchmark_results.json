@@ -1,37 +1,112 @@
 {
-    "FT-Transformer": {
-        "ROC-AUC": 0.8423,
-        "ROC-AUC_std": 0.0069,
-        "F1": 0.5755,
-        "Brier": 0.1369,
-        "Latency_ms_per_sample": 1.1665,
-        "fold_auc_scores": [
-            0.8519,
-            0.8392,
-            0.8359
-        ]
-    },
-    "LightGBM": {
-        "ROC-AUC": 0.8314,
-        "ROC-AUC_std": 0.0074,
-        "F1": 0.6073,
-        "Brier": 0.157,
-        "Latency_ms_per_sample": 0.0432,
-        "fold_auc_scores": [
-            0.8418,
-            0.8256,
-            0.8267
-        ]
-    },
-    "statistical_comparison": {
-        "n_comparisons": 1,
-        "bonferroni_alpha": 0.05,
-        "LightGBM_vs_FT-Transformer_ROC-AUC_p_value": 0.035452,
-        "LightGBM_vs_FT-Transformer_ROC-AUC_cohens_d": -4.7178,
-        "LightGBM_vs_FT-Transformer_ROC-AUC_significant": true,
-        "LightGBM_vs_FT-Transformer_ROC-AUC_ci": [
-            -0.0201,
-            -0.0018
-        ]
-    }
+  "LogisticRegression": {
+    "ROC-AUC": 0.8473,
+    "ROC-AUC_std": 0.0107,
+    "PR-AUC": 0.6681,
+    "F1": 0.5902,
+    "Brier": 0.1341,
+    "Fit_s_per_fold": 0.143,
+    "Latency_ms_per_sample": 0.0462,
+    "fold_auc_scores": [
+      0.8574,
+      0.8461,
+      0.8605,
+      0.8316,
+      0.8406
+    ]
+  },
+  "RandomForest": {
+    "ROC-AUC": 0.8463,
+    "ROC-AUC_std": 0.0115,
+    "PR-AUC": 0.6615,
+    "F1": 0.5753,
+    "Brier": 0.1348,
+    "Fit_s_per_fold": 0.622,
+    "Latency_ms_per_sample": 0.1685,
+    "fold_auc_scores": [
+      0.86,
+      0.8427,
+      0.858,
+      0.829,
+      0.8418
+    ]
+  },
+  "HistGradientBoosting": {
+    "ROC-AUC": 0.846,
+    "ROC-AUC_std": 0.0096,
+    "PR-AUC": 0.6613,
+    "F1": 0.5831,
+    "Brier": 0.1349,
+    "Fit_s_per_fold": 0.723,
+    "Latency_ms_per_sample": 0.0523,
+    "fold_auc_scores": [
+      0.8591,
+      0.8448,
+      0.8539,
+      0.8324,
+      0.8397
+    ]
+  },
+  "LightGBM": {
+    "ROC-AUC": 0.8457,
+    "ROC-AUC_std": 0.0099,
+    "PR-AUC": 0.6606,
+    "F1": 0.5809,
+    "Brier": 0.1352,
+    "Fit_s_per_fold": 0.106,
+    "Latency_ms_per_sample": 0.0288,
+    "fold_auc_scores": [
+      0.8578,
+      0.8451,
+      0.8547,
+      0.8304,
+      0.8408
+    ]
+  },
+  "statistical_comparison": {
+    "n_comparisons": 6,
+    "bonferroni_alpha": 0.008333,
+    "LightGBM_vs_HistGradientBoosting_ROC-AUC_p_value": 0.821151,
+    "LightGBM_vs_HistGradientBoosting_ROC-AUC_cohens_d": -0.1619,
+    "LightGBM_vs_HistGradientBoosting_ROC-AUC_significant": false,
+    "LightGBM_vs_HistGradientBoosting_ROC-AUC_ci": [
+      -0.0046,
+      0.0042
+    ],
+    "LightGBM_vs_LogisticRegression_ROC-AUC_p_value": 0.430051,
+    "LightGBM_vs_LogisticRegression_ROC-AUC_cohens_d": -0.5882,
+    "LightGBM_vs_LogisticRegression_ROC-AUC_significant": false,
+    "LightGBM_vs_LogisticRegression_ROC-AUC_ci": [
+      -0.0097,
+      0.0067
+    ],
+    "LightGBM_vs_RandomForest_ROC-AUC_p_value": 0.75389,
+    "LightGBM_vs_RandomForest_ROC-AUC_cohens_d": -0.2252,
+    "LightGBM_vs_RandomForest_ROC-AUC_significant": false,
+    "LightGBM_vs_RandomForest_ROC-AUC_ci": [
+      -0.0083,
+      0.0073
+    ],
+    "HistGradientBoosting_vs_LogisticRegression_ROC-AUC_p_value": 0.591695,
+    "HistGradientBoosting_vs_LogisticRegression_ROC-AUC_cohens_d": -0.3905,
+    "HistGradientBoosting_vs_LogisticRegression_ROC-AUC_significant": false,
+    "HistGradientBoosting_vs_LogisticRegression_ROC-AUC_ci": [
+      -0.0118,
+      0.0092
+    ],
+    "HistGradientBoosting_vs_RandomForest_ROC-AUC_p_value": 0.883704,
+    "HistGradientBoosting_vs_RandomForest_ROC-AUC_cohens_d": -0.1045,
+    "HistGradientBoosting_vs_RandomForest_ROC-AUC_significant": false,
+    "HistGradientBoosting_vs_RandomForest_ROC-AUC_ci": [
+      -0.0103,
+      0.0096
+    ],
+    "LogisticRegression_vs_RandomForest_ROC-AUC_p_value": 0.626442,
+    "LogisticRegression_vs_RandomForest_ROC-AUC_cohens_d": 0.3531,
+    "LogisticRegression_vs_RandomForest_ROC-AUC_significant": false,
+    "LogisticRegression_vs_RandomForest_ROC-AUC_ci": [
+      -0.0077,
+      0.0096
+    ]
+  }
 }

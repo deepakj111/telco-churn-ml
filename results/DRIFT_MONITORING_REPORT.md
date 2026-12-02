@@ -1,61 +1,37 @@
-# Production Drift & Population Stability Monitoring Report
+# Drift Monitoring Report
 
-**Generated:** 2026-10-12T03:55:21.565151+00:00
-**Evaluation Scope:** Continuous Distribution Drift Detection against Baseline Snapshot
+**Generated:** 2026-12-02T14:57:19.274281+00:00
+**Comparison:** Held-out batch (`1409` rows) vs. training split (`4929` rows)
 
----
+## Summary
 
-## 1. Executive Summary
-
-| Monitoring Dimension | Value | Operational Status |
+| Dimension | Value | Status |
 |---|---|---|
-| **Overall Drift Status** | False | ✅ **NO DRIFT DETECTED (STABLE)** |
-| **Reference Snapshot Shape** | `(7043, 47)` | Baseline reference |
-| **Current Production Shape** | `(7043, 47)` | Production stream |
-| **Drifted Features** | `0` | Alert threshold $\ge 3$ |
-| **Prediction Drift Score (Wasserstein)** | `0.0000` | Threshold: 0.10 |
+| Overall Drift Detected | `True` | **DRIFT DETECTED** |
+| Reference Rows (Train) | `4929` | Baseline |
+| Evaluation Rows | `1409` | Monitored batch |
+| Drifted Features | `1` | PSI >= 0.25 or Chi2 p < 0.05 |
+| Prediction Drift (Mean Shift) | `0.0004` | Threshold: 0.15 |
 
----
+## Numerical Feature PSI
 
-## 2. Drift Detection Methodology & Thresholds
-
-- **Numerical Features (Population Stability Index - PSI)**:
-  - $\text{PSI} < 0.10$: Minimal shift, distribution stable.
-  - $0.10 \le \text{PSI} < 0.20$: Moderate shift, warning trigger.
-  - $\text{PSI} \ge 0.20$: Significant shift, auto-retrain trigger.
-- **Categorical Features**:
-  - Two-sample Chi-Square goodness-of-fit test (Significance level $\alpha = 0.05$).
-- **Prediction Drift**:
-  - Wasserstein distance metric on calibrated model output probabilities.
-
----
-
-## 3. Top Feature Stability Analysis
-
-| Feature Name | PSI Score | Status |
+| Feature | PSI | Status |
 |---|---|---|
-| `tenure` | 0.0000 | 🟢 Stable |
-| `MonthlyCharges` | 0.0000 | 🟢 Stable |
-| `TotalCharges` | 0.0000 | 🟢 Stable |
-| `is_month_to_month` | 0.0000 | 🟢 Stable |
-| `service_adoption_count` | 0.0000 | 🟢 Stable |
-| `has_protection_bundle` | 0.0000 | 🟢 Stable |
-| `charge_to_tenure_ratio` | 0.0000 | 🟢 Stable |
-| `is_fiber_optic` | 0.0000 | 🟢 Stable |
-| `avg_charge_per_service` | 0.0000 | 🟢 Stable |
-| `has_family` | 0.0000 | 🟢 Stable |
+| `MonthlyCharges` | 0.0142 | Stable |
+| `tenure` | 0.0124 | Stable |
+| `avg_charge_per_service` | 0.0123 | Stable |
+| `service_adoption_count` | 0.0115 | Stable |
+| `TotalCharges` | 0.0076 | Stable |
+| `charge_to_tenure_ratio` | 0.0071 | Stable |
+| `charges_gap` | 0.0012 | Stable |
+| `has_protection_bundle` | 0.0000 | Stable |
+| `is_auto_pay` | 0.0000 | Stable |
+| `m2m_and_fiber` | 0.0000 | Stable |
 
----
+## Drifted Features
 
-## 4. Drifted Features List
+- `OnlineBackup`
 
-_None. All feature distributions align with baseline._
+## Next Steps
 
----
-
-## 5. Automated Operational Recommendations
-
-1. **Retraining Action**: If overall drift is flagged, execute
-   `poetry run python main.py retrain` to initiate champion-challenger tournament.
-2. **Monitoring Dashboards**: Real-time feature PSI decile distribution is available
-   in the Streamlit monitoring tab (`make dashboard`).
+If feature or prediction drift exceeds configured thresholds on new production data, retrain the pipeline with `poetry run python main.py train`.
