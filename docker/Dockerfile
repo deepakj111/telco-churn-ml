@@ -38,6 +38,7 @@ COPY pyproject.toml poetry.lock ./
 # --without dev: exclude pytest, black, jupyter, etc.
 # --no-interaction: don't prompt for anything.
 RUN poetry export \
+    --only main \
     --format requirements.txt \
     --output /build/requirements.txt \
     --no-interaction

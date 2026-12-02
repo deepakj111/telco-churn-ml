@@ -62,16 +62,16 @@ jobs:
           restore-keys: poetry-${{ runner.os }}-
 
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry install --no-interaction --with dev,dashboard
 
       - name: Check formatting (black)
-        run: poetry run black --check src/ tests/ scripts/
+        run: poetry run black --check src/ tests/ scripts/ dashboards/
 
       - name: Check import sorting (isort)
-        run: poetry run isort --check-only src/ tests/ scripts/
+        run: poetry run isort --check-only src/ tests/ scripts/ dashboards/
 
       - name: Lint (flake8)
-        run: poetry run flake8 src/ tests/ scripts/
+        run: poetry run flake8 src/ tests/ scripts/ dashboards/
 
       - name: Type check (mypy)
         run: poetry run mypy src/
@@ -138,14 +138,12 @@ jobs:
 
       - name: Install Poetry & pip-audit
         run: |
-          pip install "poetry==${{ env.POETRY_VERSION }}" pip-audit
+          pip install "poetry==${{ env.POETRY_VERSION }}" poetry-plugin-export pip-audit
 
       - name: Audit dependency vulnerabilities
         run: |
-          poetry export -f requirements.txt --output requirements-audit.txt --without-hashes || true
-          if [ -f requirements-audit.txt ]; then
-            pip-audit -r requirements-audit.txt --desc on || true
-          fi
+          poetry export --only main -f requirements.txt --output requirements-audit.txt --without-hashes
+          pip-audit -r requirements-audit.txt --desc on || true
 
   # --------------------------------------------------------------------------
   # Job 4: Build — validate Docker image builds successfully

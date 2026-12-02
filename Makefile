@@ -17,7 +17,7 @@ format:   ## Auto-format code with black + isort
 	poetry run isort src/ tests/ scripts/ dashboards/
 
 lint:   ## Lint code with flake8 + mypy
-	poetry run flake8 src/ tests/ scripts/
+	poetry run flake8 src/ tests/ scripts/ dashboards/
 	poetry run mypy src/
 
 test:   ## Run all tests with coverage

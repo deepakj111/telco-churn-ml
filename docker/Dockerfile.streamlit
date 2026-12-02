@@ -25,6 +25,7 @@ RUN pip install --no-cache-dir "poetry==${POETRY_VERSION}" poetry-plugin-export
 COPY pyproject.toml poetry.lock ./
 
 RUN poetry export \
+    --only main,dashboard \
     --format requirements.txt \
     --output /build/requirements.txt \
     --no-interaction
