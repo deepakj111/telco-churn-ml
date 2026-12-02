@@ -6,15 +6,12 @@ lifecycle tasks across the platform:
     1. train      — Execute full production Prefect training & calibration pipeline
     2. retrain    — Evaluate drift triggers & run champion-challenger pipeline
     3. monitor    — Generate comprehensive population stability and drift reports
-    4. uplift     — Train causal inference CATE models for prescriptive retention
-    5. benchmark  — Run statistical benchmarks (LightGBM, TabPFN, FT-Transformer)
-    6. serve      — Launch production FastAPI serving instance with Prometheus metrics
+    4. benchmark  — Run cross-validation comparison across tabular models
+    5. serve      — Launch production FastAPI serving instance with Prometheus metrics
 
 Usage:
     poetry run python main.py train
-    poetry run python main.py retrain
     poetry run python main.py monitor
-    poetry run python main.py uplift
     poetry run python main.py benchmark
     poetry run python main.py serve --port 8000
 """
@@ -50,15 +47,6 @@ def cmd_monitor(args: argparse.Namespace) -> None:
         cli_args.extend(["--output", args.output])
     generate_drift(cli_args=cli_args if cli_args else None)
     print("✅ Drift Report Generated.")
-
-
-def cmd_uplift(args: argparse.Namespace) -> None:
-    """Run causal inference / prescriptive uplift modeling."""
-    from scripts.train_uplift import run_uplift_experiment
-
-    print("🎯 Executing Causal Uplift (CATE) Experiment...")
-    run_uplift_experiment()
-    print("✅ Causal Uplift Experiment Completed.")
 
 
 def cmd_benchmark(args: argparse.Namespace) -> None:
@@ -105,9 +93,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output path",
     )
 
-    # uplift
-    subparsers.add_parser("uplift", help="Run causal uplift modeling experiment")
-
     # benchmark
     subparsers.add_parser(
         "benchmark", help="Run statistical benchmark comparing Tabular models"
@@ -144,7 +129,6 @@ def main() -> None:
     commands = {
         "train": cmd_train,
         "monitor": cmd_monitor,
-        "uplift": cmd_uplift,
         "benchmark": cmd_benchmark,
         "serve": cmd_serve,
     }

@@ -13,7 +13,6 @@ from src.models.fairness_audit import (
 from src.models.learning_curves import compute_learning_curves
 from src.models.statistical_comparison import compare_models, corrected_cv_ttest
 from src.models.train import _log_metrics_to_mlflow
-from src.models.uplift import ChurnUpliftModel
 
 
 def test_fairness_demographic_parity():
@@ -63,24 +62,6 @@ def test_statistical_comparison():
     fold_scores = {"ModelA": scores_a, "ModelB": scores_b}
     report = compare_models(fold_scores, n_train=80, n_test=20)
     assert report.n_comparisons == 1
-
-
-def test_churn_uplift_model():
-    model = ChurnUpliftModel(random_state=42)
-    X = pd.DataFrame(np.random.rand(100, 5))
-    T = pd.Series(np.random.randint(0, 2, 100))
-    y = pd.Series(np.random.randint(0, 2, 100))
-
-    model.fit(X, T, y)
-    assert model.is_fitted
-
-    cate = model.predict_uplift(X)
-    assert len(cate) == 100
-
-    base_churn_prob = pd.Series(np.random.rand(100))
-    segments = model.segment_customers(X, cate, base_churn_prob)
-    assert "uplift_segment" in segments.columns
-    assert len(segments) == 100
 
 
 @patch("src.models.train.mlflow")
