@@ -87,9 +87,9 @@ class TestBuildPipeline:
         result = build_pipeline()
         assert isinstance(result, Pipeline)
 
-    def test_has_four_steps(self):
+    def test_has_three_steps(self):
         result = build_pipeline()
-        assert len(result.steps) == 4
+        assert len(result.steps) == 3
 
     def test_step_names(self):
         result = build_pipeline()
@@ -97,7 +97,6 @@ class TestBuildPipeline:
         assert names == [
             "feature_engineering",
             "preprocessor",
-            "feature_selection",
             "classifier",
         ]
 

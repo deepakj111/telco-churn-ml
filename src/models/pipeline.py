@@ -1,29 +1,10 @@
 """
 sklearn Pipeline factory for the churn prediction model.
 
-Builds a single serializable Pipeline object that contains:
-    Step 1 — feature_engineering : FunctionTransformer(engineer_features)
-    Step 2 — preprocessor        : ColumnTransformer
-                                     ├── OneHotEncoder  (categorical)
-                                     ├── StandardScaler (numerical)
-                                     └── passthrough    (binary 0/1)
-    Step 3 — classifier          : LGBMClassifier
-
-Why one Pipeline object?
-    Serialising the entire chain as a single MLflow artifact guarantees
-    that inference uses the exact same fitted transformers as training.
-    Training-serving skew becomes structurally impossible.
-
-Why FunctionTransformer for feature engineering?
-    engineer_features() is stateless — it never fits anything.
-    FunctionTransformer wraps it into a sklearn-compatible step so the
-    full chain (feature engineering → encoding → model) lives in one
-    object. validate=False preserves the pandas DataFrame so downstream
-    ColumnTransformer can select columns by name.
-
-Public API:
-    build_pipeline(params)   → unfitted sklearn Pipeline
-    get_preprocessor()       → unfitted ColumnTransformer (for inspection)
+Builds a single serializable Pipeline object containing:
+    1. feature_engineering : stateless FunctionTransformer(engineer_features)
+    2. preprocessor        : ColumnTransformer (OneHotEncoder + StandardScaler + passthrough)
+    3. classifier          : configured estimator (default: LGBMClassifier)
 """
 
 from lightgbm import LGBMClassifier
@@ -34,7 +15,6 @@ from sklearn.ensemble import (
     HistGradientBoostingClassifier,
     RandomForestClassifier,
 )
-from sklearn.feature_selection import SelectFromModel
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
@@ -61,20 +41,7 @@ ALGORITHM_MAP = {
 
 
 def _build_pipeline_steps(classifier) -> list[tuple[str, object]]:
-    """Build the shared pipeline step list used by both public pipeline factories.
-
-    Centralises the 4-step construction so that build_pipeline() and
-    build_baseline_pipeline() always stay in sync.
-
-    Steps:
-        1. feature_engineering — stateless FunctionTransformer
-        2. preprocessor       — ColumnTransformer (OHE + scaler + passthrough)
-        3. feature_selection   — SelectFromModel (LGBM-based)
-        4. classifier          — the provided estimator
-    """
-    selector = SelectFromModel(
-        estimator=LGBMClassifier(random_state=42), threshold="0.5*mean"
-    )
+    """Build the 3-step pipeline shared across training and benchmarking."""
     return [
         (
             "feature_engineering",
@@ -85,10 +52,6 @@ def _build_pipeline_steps(classifier) -> list[tuple[str, object]]:
             get_preprocessor(),
         ),
         (
-            "feature_selection",
-            selector,
-        ),
-        (
             "classifier",
             classifier,
         ),
@@ -96,25 +59,7 @@ def _build_pipeline_steps(classifier) -> list[tuple[str, object]]:
 
 
 def get_preprocessor() -> ColumnTransformer:
-    """
-    Build the ColumnTransformer that routes features to the correct encoder.
-
-    Routes:
-        Categorical → OneHotEncoder(handle_unknown='ignore', sparse_output=False)
-            'ignore' means unseen categories at inference time get all-zero
-            encoding instead of raising an error — essential for production.
-
-        Numerical → StandardScaler()
-            Zero mean, unit variance. Required by regularised models and
-            improves convergence for gradient boosters too.
-
-        Binary → passthrough
-            Already 0/1 integers. No transformation needed.
-
-    remainder='drop' ensures any column not explicitly listed is silently
-    dropped. This prevents future accidental column additions from leaking
-    into the model without explicit review.
-    """
+    """Build the ColumnTransformer routing categorical, numerical, and binary columns."""
     categorical = get_categorical_features()
     numerical = get_numerical_features()
     binary = get_binary_features()
@@ -144,6 +89,8 @@ def get_preprocessor() -> ColumnTransformer:
         remainder="drop",
         verbose_feature_names_out=True,
     )
+    # Preserve feature names into downstream estimators and eliminate sklearn warnings
+    preprocessor.set_output(transform="pandas")
 
     logger.debug(
         "Preprocessor built — categorical: %d, numerical: %d, binary: %d cols.",
@@ -156,23 +103,7 @@ def get_preprocessor() -> ColumnTransformer:
 
 
 def build_pipeline(params: dict | None = None) -> Pipeline:
-    """
-    Build the full unfitted sklearn Pipeline.
-
-    Reads LightGBM hyperparameters from model_config.yaml unless
-    overridden by the params argument. Params override is used by
-    hyperparameter search (Optuna / GridSearchCV) which passes trial
-    params directly to this function.
-
-    Args:
-        params: Optional dict of LightGBM hyperparameters that override
-                the config file values. Keys must match LGBMClassifier
-                constructor arguments exactly.
-
-    Returns:
-        Unfitted sklearn Pipeline with named steps:
-            'feature_engineering', 'preprocessor', 'feature_selection', 'classifier'
-    """
+    """Build an unfitted sklearn Pipeline using model_config.yaml and optional overrides."""
     cfg = get_config()
     algo_name = getattr(cfg.model, "algorithm", "lightgbm").lower()
 
@@ -192,34 +123,16 @@ def build_pipeline(params: dict | None = None) -> Pipeline:
     classifier = classifier_class(**model_params)
 
     pipeline = Pipeline(steps=_build_pipeline_steps(classifier))
-
-    logger.info(
-        "Pipeline built — %s initialized with Feature Selection.",
-        classifier_class.__name__,
-    )
+    logger.info("Pipeline built — classifier: %s", classifier_class.__name__)
 
     return pipeline
 
 
 def build_baseline_pipeline(classifier) -> Pipeline:
-    """
-    Build a sklearn Pipeline for baseline and ensemble experimentation.
-
-    Uses the identical feature engineering, preprocessing, and selection
-    as build_pipeline(), but accepts any sklearn-compatible estimator.
-    This ensures pure algorithm comparisons.
-
-    Args:
-        classifier: Any unfitted sklearn-compatible estimator.
-
-    Returns:
-        Unfitted sklearn Pipeline.
-    """
+    """Build an unfitted sklearn Pipeline for any compatible estimator."""
     pipeline = Pipeline(steps=_build_pipeline_steps(classifier))
-
     logger.debug(
         "Baseline pipeline built — classifier: %s",
         type(classifier).__name__,
     )
-
     return pipeline
