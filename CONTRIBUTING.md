@@ -27,8 +27,8 @@ This document provides guidelines for environment setup, coding standards, testi
 ### Initializing the Project
 ```bash
 # 1. Clone repository
-git clone https://github.com/deepakj111/customer-churn-mlops.git
-cd customer-churn-mlops
+git clone https://github.com/deepakj111/telco-churn-ml.git
+cd telco-churn-ml
 
 # 2. Install dependencies with Poetry (including dev & test groups)
 poetry install
