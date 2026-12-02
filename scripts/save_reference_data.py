@@ -1,75 +1,77 @@
 #!/usr/bin/env python
 """
-Save the training data as the drift reference snapshot.
+Save the training split as the drift monitoring reference snapshot.
 
-This script runs the full data pipeline (load → validate → preprocess →
-feature engineer) and saves the result to data/reference/ for use by
-the drift monitoring module.
-
-Run this after each model retraining to update the reference baseline:
-    poetry run python scripts/save_reference_data.py
-
-Or via Makefile:
-    make save-reference
+Uses the canonical 70% training split (matching src/models/train.py) so drift
+monitoring compares incoming/held-out batches against the actual training
+distribution rather than the whole dataset.
 """
 
 import sys
 from pathlib import Path
 
-# Ensure project root is on sys.path for `src.*` imports
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import joblib  # noqa: E402
+from sklearn.model_selection import train_test_split  # noqa: E402
 
 from src.data.ingest import load_for_training  # noqa: E402
 from src.data.preprocess import run_preprocessing  # noqa: E402
 from src.data.validate import validate_raw_data  # noqa: E402
 from src.features.feature_store import engineer_features  # noqa: E402
 from src.monitoring.reference_builder import build_reference  # noqa: E402
+from src.utils.config_loader import get_config  # noqa: E402
 from src.utils.logging import get_logger  # noqa: E402
 
 logger = get_logger(__name__)
 
 
 def main() -> None:
-    """Build and save the reference dataset from the current training data."""
-    logger.info("Building reference dataset for drift monitoring...")
-
-    # Run the full data pipeline
+    """Build and save the reference dataset from the training split."""
+    cfg = get_config()
     raw_df = load_for_training()
     validated_df = validate_raw_data(raw_df)
     X, y = run_preprocessing(validated_df)
 
-    # Apply feature engineering (same as the Pipeline's FunctionTransformer)
-    X_engineered = engineer_features(X)
+    # Match the exact training split from src/models/train.py
+    X_trainval, _, y_trainval, _ = train_test_split(
+        X,
+        y,
+        test_size=cfg.training.test_size,
+        random_state=cfg.training.random_state,
+        stratify=y,
+    )
+    relative_val_size = cfg.training.val_size / (1.0 - cfg.training.test_size)
+    X_train, _, y_train, _ = train_test_split(
+        X_trainval,
+        y_trainval,
+        test_size=relative_val_size,
+        random_state=cfg.training.random_state,
+        stratify=y_trainval,
+    )
 
-    # Compute predictions from champion pipeline if available
+    X_engineered = engineer_features(X_train)
+
     predictions = None
     champion_path = Path("models/champion_pipeline.joblib")
     if champion_path.exists():
         try:
-            import joblib
-
             pipeline = joblib.load(champion_path)
-            predictions = pipeline.predict_proba(X)[:, 1]
-            logger.info(
-                "Computed reference predictions with champion pipeline (%d samples)",
-                len(predictions),
-            )
+            predictions = pipeline.predict_proba(X_train)[:, 1]
         except Exception as e:
             logger.warning("Could not compute reference predictions: %s", e)
 
-    # Save reference
     output_dir = build_reference(
         X=X_engineered,
-        y=y,
+        y=y_train,
         predictions=predictions,
         model_version="champion",
     )
 
-    logger.info("Reference dataset saved to: %s", output_dir.resolve())
-    print(f"\n✅ Reference dataset saved to {output_dir.resolve()}")
-    print(f"   Rows: {len(X_engineered)}")
-    print(f"   Features: {len(X_engineered.columns)}")
-    print(f"   Churn rate: {y.mean():.2%}")
+    print(f"\nReference dataset saved to {output_dir.resolve()}")
+    print(f"  Rows (train split): {len(X_engineered)}")
+    print(f"  Features:           {len(X_engineered.columns)}")
+    print(f"  Churn rate:         {y_train.mean():.2%}")
 
 
 if __name__ == "__main__":

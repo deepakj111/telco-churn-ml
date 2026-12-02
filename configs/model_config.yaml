@@ -6,23 +6,24 @@ champion_stage: Staging
 registered_model_name: customer-churn-lgbm
 
 hyperparameters:
-  n_estimators: 300
+  n_estimators: 150
   learning_rate: 0.05
-  num_leaves: 31
-  max_depth: -1
-  min_child_samples: 20
-  scale_pos_weight: 2.76
+  num_leaves: 15
+  max_depth: 4
+  min_child_samples: 30
   subsample: 0.8
   colsample_bytree: 0.8
   random_state: 42
+  verbose: -1
 
+# Expected net loss of a missed churner ($200) vs outreach cost ($50) -> 4:1 ratio.
 cost_matrix:
-  false_negative_cost: 500.0
+  false_negative_cost: 200.0
   false_positive_cost: 50.0
 
 risk_tiers:
-  high_risk_threshold: 0.60
-  medium_risk_threshold: 0.35
+  high_risk_threshold: 0.55
+  medium_risk_threshold: 0.25
 
 performance_gates:
   min_roc_auc: 0.82

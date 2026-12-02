@@ -1,33 +1,26 @@
 """
-Training orchestration — the full training pipeline in one callable function.
+Training orchestration — end-to-end training pipeline in one callable function.
 
-This module wires together every module built so far:
-    ingest      → load raw CSV
-    validate    → schema check + TotalCharges fix
-    preprocess  → encode target, drop customerID, split X/y
-    feature_store → engineer 28 new features (inside the Pipeline)
-    pipeline    → build sklearn Pipeline (feature_eng + preprocessor + LGBM)
-    threshold   → find cost-optimal decision threshold
-    evaluate    → compute ML + business metrics
-    MLflow      → log everything, register model
-
-The design follows a single entry point: run_training_experiment()
-Everything else is a helper that run_training_experiment() calls.
-This makes the function easy to call from:
-    - A notebook (manual run)
-    - A Prefect flow (automated pipeline)
-    - GitHub Actions CI (smoke test)
-    - The retraining trigger (drift-driven retraining)
-
-Public API:
-    build_training_data()           → X, y
-    run_training_experiment(params) → dict of final metrics
+Flow:
+    1. Load, validate (Pandera), and preprocess raw data
+    2. Stratified train / val / test split (70 / 10 / 20)
+    3. 5-fold cross-validation on training split
+    4. Fit pipeline with 5-fold out-of-fold Platt (sigmoid) calibration on X_train
+    5. Tune cost-optimal decision threshold on untouched validation split (X_val)
+    6. Evaluate once on held-out test split (X_test) + calibration & fairness checks
+    7. Log run to MLflow (local sqlite fallback if MLFLOW_TRACKING_URI is unset)
+    8. Persist champion artifact and metrics JSON to models/ and results/metrics/
 """
 
+from __future__ import annotations
+
 import datetime
+import json
 import os
+from pathlib import Path
 from typing import Any
 
+import joblib
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -51,20 +44,7 @@ logger = get_logger(__name__)
 
 
 def build_training_data() -> tuple[pd.DataFrame, pd.Series]:
-    """
-    Run the full data preparation sequence and return (X, y).
-
-    Calls the existing pipeline modules in order:
-        load_for_training() → validate_raw_data() → run_preprocessing()
-
-    This is the canonical data preparation sequence. Every training run,
-    retraining trigger, and notebook uses this function — never raw calls
-    to the individual steps — so the sequence is always consistent.
-
-    Returns:
-        X: Feature DataFrame (19 original features, customerID dropped)
-        y: Binary target Series (1=churn, 0=retain)
-    """
+    """Load, validate, and preprocess the canonical training dataset."""
     logger.info("Building training data...")
     raw_df = load_for_training()
     validated_df = validate_raw_data(raw_df)
@@ -79,72 +59,45 @@ def build_training_data() -> tuple[pd.DataFrame, pd.Series]:
     return X, y
 
 
-def _log_params_to_mlflow(pipeline, cfg) -> None:
-    """Log all LightGBM hyperparameters to the active MLflow run."""
+def _log_params_to_mlflow(pipeline: Any, cfg: Any) -> None:
+    """Log estimator hyperparameters and split configuration to MLflow."""
     classifier = pipeline.named_steps["classifier"]
-    params = classifier.get_params()
-    mlflow.log_params(params)
+    mlflow.log_params(classifier.get_params())
     mlflow.log_param("test_size", cfg.training.test_size)
     mlflow.log_param("val_size", cfg.training.val_size)
     mlflow.log_param("cv_folds", cfg.training.cv_folds)
     mlflow.log_param("random_state", cfg.training.random_state)
 
 
-def _log_metrics_to_mlflow(metrics: dict, prefix: str = "") -> None:
-    """
-    Log a metrics dict to the active MLflow run.
-
-    Prefixes each key so test and CV metrics don't collide:
-        prefix="test_"  → "test_roc_auc", "test_pr_auc", etc.
-        prefix="cv_"    → "cv_mean_roc_auc", etc.
-    """
+def _log_metrics_to_mlflow(metrics: dict[str, Any], prefix: str = "") -> None:
+    """Log numeric metric values to the active MLflow run."""
     for key, value in metrics.items():
         if isinstance(value, (int, float)):
             mlflow.log_metric(f"{prefix}{key}", value)
 
 
+def _resolve_tracking_uri() -> str:
+    """Use configured MLFLOW_TRACKING_URI or fall back to local SQLite store."""
+    env_uri = os.getenv("MLFLOW_TRACKING_URI")
+    if env_uri:
+        return env_uri
+    return "sqlite:///mlruns.db"
+
+
 def run_training_experiment(
-    params: dict | None = None,
+    params: dict[str, Any] | None = None,
     run_name: str | None = None,
 ) -> dict[str, Any]:
-    """
-    Run a full training experiment and log everything to MLflow.
-
-    Flow:
-        1. Load + validate + preprocess data
-        2. Stratified train/val/test split (70/10/20)
-        3. 5-fold cross-validation on train set (ROC-AUC)
-        4. Fit final pipeline on full train set
-        5. Find cost-optimal threshold on VALIDATION set (not test)
-        6. Evaluate on held-out TEST set with the chosen threshold
-        7. Log all params, metrics, and model to MLflow
-        8. Register model in MLflow Model Registry if gates pass
-
-    The validation set is used exclusively for threshold tuning.
-    The test set is touched only once — for the final unbiased evaluation.
-    This prevents data leakage from threshold optimisation.
-
-    Args:
-        params:   Optional LightGBM hyperparameter overrides.
-                  If None, uses values from model_config.yaml.
-        run_name: Optional name for the MLflow run.
-                  Defaults to "lgbm_churn_{timestamp}".
-
-    Returns:
-        Dict of final test set metrics (same structure as evaluate()).
-        Includes "mlflow_run_id" and "optimal_threshold" keys.
-    """
+    """Run the full training, calibration, evaluation, and artifact export flow."""
     load_dotenv()
     cfg = get_config()
 
-    mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
-
+    mlflow.set_tracking_uri(_resolve_tracking_uri())
     mlflow.set_experiment(cfg.training.experiment_name)
 
     X, y = build_training_data()
 
-    # --- 3-way stratified split: train (70%) / val (10%) / test (20%) ---
-    # First split: train+val (80%) vs test (20%)
+    # 3-way stratified split: 70% train / 10% val (threshold) / 20% test (final eval)
     X_trainval, X_test, y_trainval, y_test = train_test_split(
         X,
         y,
@@ -152,10 +105,6 @@ def run_training_experiment(
         random_state=cfg.training.random_state,
         stratify=y,
     )
-
-    # Second split: train (70% of total) vs val (10% of total)
-    # val_size is expressed as fraction of total, so relative to trainval
-    # it is val_size / (1 - test_size)
     relative_val_size = cfg.training.val_size / (1.0 - cfg.training.test_size)
     X_train, X_val, y_train, y_val = train_test_split(
         X_trainval,
@@ -182,8 +131,7 @@ def run_training_experiment(
         run_id = run.info.run_id
         logger.info("MLflow run started: %s (run_id: %s)", run_name, run_id)
 
-        # Step 1 — Cross-validation on training set
-        logger.info("Running %d-fold cross-validation...", cfg.training.cv_folds)
+        # 1. Cross-validation on training split
         cv = StratifiedKFold(
             n_splits=cfg.training.cv_folds,
             shuffle=True,
@@ -203,38 +151,34 @@ def run_training_experiment(
         mlflow.log_metric("cv_std_roc_auc", cv_std)
         logger.info("CV ROC-AUC: %.4f ± %.4f", cv_mean, cv_std)
 
-        # Step 2 — Fit on full training set
-        logger.info("Fitting pipeline on full training set...")
-        pipeline.fit(X_train, y_train)
+        # 2. Fit uncalibrated pipeline for diagnostics/SHAP + OOF sigmoid calibration.
+        # Fitting CV calibration on X_train keeps X_val clean for thresholding.
+        raw_pipeline = build_pipeline(params)
+        raw_pipeline.fit(X_train, y_train)
 
-        # Step 2.5 — Calibrate probabilities on VALIDATION set
-        logger.info("Calibrating pipeline on validation set...")
         calibrated_pipeline = CalibratedClassifierCV(
-            estimator=pipeline, method="isotonic", cv="prefit"
+            estimator=build_pipeline(params),
+            method="sigmoid",
+            cv=cv,
         )
-        calibrated_pipeline.fit(X_val, y_val)
+        calibrated_pipeline.fit(X_train, y_train)
 
-        # Step 3 — Find optimal threshold on VALIDATION set (not test)
-        # This prevents data leakage: the threshold is tuned on val,
-        # and the test set remains untouched until final evaluation.
+        # 3. Tune decision threshold on untouched validation split
         y_val_proba = calibrated_pipeline.predict_proba(X_val)[:, 1]
         optimal_threshold = find_cost_optimal_threshold(y_val.values, y_val_proba)
         f1_threshold = find_f1_optimal_threshold(y_val.values, y_val_proba)
         mlflow.log_metric("optimal_threshold", optimal_threshold)
         mlflow.log_metric("f1_threshold", f1_threshold)
 
-        # Step 4 — Evaluate on held-out TEST set with threshold from val
+        # 4. Unbiased evaluation on held-out test split
         y_test_proba = calibrated_pipeline.predict_proba(X_test)[:, 1]
         test_metrics = evaluate(y_test.values, y_test_proba, optimal_threshold)
-        _log_params_to_mlflow(pipeline, cfg)
+        _log_params_to_mlflow(raw_pipeline, cfg)
         _log_metrics_to_mlflow(test_metrics, prefix="test_")
-
         print_evaluation_report(test_metrics, split_name="Test")
 
-        # Step 4.5 — Calibration Diagnostics (pre vs. post isotonic)
-        # Measures whether calibration actually improved probability quality.
-        # ECE < 0.05 is considered well-calibrated (Naeini et al., 2015).
-        y_test_proba_raw = pipeline.predict_proba(X_test)[:, 1]
+        # 5. Calibration diagnostics (uncalibrated vs. CV-calibrated)
+        y_test_proba_raw = raw_pipeline.predict_proba(X_test)[:, 1]
         cal_report = compute_calibration_report(
             y_true=y_test.values,
             y_prob_before=y_test_proba_raw,
@@ -243,9 +187,7 @@ def run_training_experiment(
         _log_metrics_to_mlflow(cal_report.to_dict(), prefix="")
         logger.info("\n%s", cal_report.summary())
 
-        # Step 4.6 — Fairness / Bias Audit
-        # Audits demographic parity and equalized odds across protected
-        # attributes. Uses the 4/5ths rule (EEOC) for disparate impact.
+        # 6. Fairness / subgroup parity audit
         y_test_pred = (y_test_proba >= optimal_threshold).astype(int)
         sensitive_features = {}
         if "gender" in X_test.columns:
@@ -253,6 +195,7 @@ def run_training_experiment(
         if "SeniorCitizen" in X_test.columns:
             sensitive_features["SeniorCitizen"] = X_test["SeniorCitizen"].values
 
+        fairness_passed = True
         if sensitive_features:
             fairness_report = run_fairness_audit(
                 y_true=y_test.values,
@@ -260,61 +203,65 @@ def run_training_experiment(
                 y_prob=y_test_proba,
                 sensitive_features=sensitive_features,
             )
+            fairness_passed = fairness_report.overall_fair
             _log_metrics_to_mlflow(fairness_report.to_dict(), prefix="")
-            mlflow.set_tag("fairness_overall", str(fairness_report.overall_fair))
+            mlflow.set_tag("fairness_overall", str(fairness_passed))
             logger.info("\n%s", fairness_report.summary())
 
-        # Step 5 — Log model artifact with signature
-        signature = infer_signature(
-            X_train, calibrated_pipeline.predict_proba(X_train)[:, 1]
-        )
-        mlflow.sklearn.log_model(
-            sk_model=calibrated_pipeline,
-            artifact_path="model",
-            signature=signature,
-            input_example=X_train.head(5),
-            registered_model_name=cfg.model.registered_model_name,
-        )
-        logger.info("Model logged to MLflow (run_id: %s)", run_id)
-
-        # Step 6 — Check performance gates and log pass/fail tag
+        # 7. Performance gates check
         gates = cfg.model.performance_gates
-        gates_passed = (
+        gates_passed = bool(
             test_metrics["roc_auc"] >= gates.min_roc_auc
             and test_metrics["pr_auc"] >= gates.min_pr_auc
             and test_metrics["recall"] >= gates.min_recall_at_threshold
         )
         mlflow.set_tag("gates_passed", str(gates_passed))
-        mlflow.set_tag("model_type", "LightGBM")
+        mlflow.set_tag("model_type", cfg.model.algorithm)
         mlflow.set_tag("feature_count", str(len(X_train.columns)))
 
-        if gates_passed:
-            logger.info(
-                "All performance gates PASSED. Model registered as '%s'.",
-                cfg.model.registered_model_name,
-            )
-        else:
-            logger.warning(
-                "Performance gates FAILED. "
-                "ROC-AUC: %.4f (min: %.2f) | "
-                "PR-AUC: %.4f (min: %.2f) | "
-                "Recall: %.4f (min: %.2f)",
-                test_metrics["roc_auc"],
-                gates.min_roc_auc,
-                test_metrics["pr_auc"],
-                gates.min_pr_auc,
-                test_metrics["recall"],
-                gates.min_recall_at_threshold,
-            )
+        # 8. Log model to MLflow
+        signature = infer_signature(
+            X_train, calibrated_pipeline.predict_proba(X_train)[:, 1]
+        )
+        mlflow.sklearn.log_model(
+            sk_model=calibrated_pipeline,
+            name="model",
+            signature=signature,
+            input_example=X_train.head(5),
+        )
+        logger.info("Model logged to MLflow (run_id: %s)", run_id)
 
-    final_metrics = {
-        **test_metrics,
-        "cv_mean_roc_auc": cv_mean,
-        "cv_std_roc_auc": cv_std,
+    final_metrics: dict[str, Any] = {
+        "model_name": cfg.model.model_name,
+        "algorithm": cfg.model.algorithm,
+        "feature_count": len(X_train.columns),
         "optimal_threshold": optimal_threshold,
         "f1_threshold": f1_threshold,
-        "mlflow_run_id": run_id,
+        "cv_mean_roc_auc": cv_mean,
+        "cv_std_roc_auc": cv_std,
+        **test_metrics,
+        "brier_score": round(float(cal_report.post_brier["brier_score"]), 4),
+        "ece": round(float(cal_report.post_ece), 4),
+        "fairness_passed": fairness_passed,
         "gates_passed": gates_passed,
+        "mlflow_run_id": run_id,
+        "timestamp": datetime.datetime.now(tz=datetime.timezone.utc).isoformat(),
     }
 
+    # Persist local serving artifacts and metrics summary
+    models_dir = Path("models")
+    models_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(calibrated_pipeline, models_dir / "champion_pipeline.joblib")
+
+    with open(models_dir / "model_metadata.json", "w", encoding="utf-8") as f:
+        json.dump(final_metrics, f, indent=2)
+
+    metrics_dir = Path("results/metrics")
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    with open(
+        metrics_dir / "production_pipeline_results.json", "w", encoding="utf-8"
+    ) as f:
+        json.dump(final_metrics, f, indent=2)
+
+    logger.info("Saved champion pipeline and metadata to %s", models_dir)
     return final_metrics
