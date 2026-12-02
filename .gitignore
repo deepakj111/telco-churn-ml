@@ -13,29 +13,22 @@ build/
 *.ipynb_metadata
 htmlcov/
 
-# Data (managed by DVC, not Git)
-# Ignore actual data files but allow DVC tracking files
-data/**/*.csv
-data/**/*.json
-data/**/*.parquet
-data/**/*.xlsx
-data/**/*.zip
-data/**/*.npy
-!data/**/.gitignore
-!data/**/*.dvc
-!data/README.md
-*.csv
-*.parquet
+# Processed / intermediate data artifacts (raw CSV is tracked directly)
+data/processed/*.parquet
+data/reference/*.parquet
+data/reference/*.json
+!data/**/.gitkeep
 
-# Models (managed by MLflow/DVC, not Git)
+# Local MLflow & model artifacts
 *.pkl
 *.joblib
 *.model
 mlruns/
+mlruns.db
 reports/
+coverage.xml
 
-
-# Results directory is tracked for documentation and evaluation reporting
+# Results directory is tracked for evaluation reporting
 !results/**
 results/**/*.pkl
 
@@ -54,18 +47,3 @@ Thumbs.db
 # IDE
 .vscode/settings.json
 .idea/
-
-# DVC
-/tmp
-
-# Databases (e.g. Feast online store)
-*.db
-
-# CatBoost
-catboost_info/
-
-# Deep Learning / PyTorch Tabular
-lightning_logs/
-.pt_tmp/
-models/ft_transformer/
-*.ckpt

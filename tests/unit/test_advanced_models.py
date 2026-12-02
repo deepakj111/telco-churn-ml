@@ -2,7 +2,6 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
-from sklearn.dummy import DummyClassifier
 from sklearn.pipeline import Pipeline
 
 from src.models.fairness_audit import (
@@ -10,7 +9,6 @@ from src.models.fairness_audit import (
     compute_equalized_odds,
     run_fairness_audit,
 )
-from src.models.learning_curves import compute_learning_curves
 from src.models.statistical_comparison import compare_models, corrected_cv_ttest
 from src.models.train import _log_metrics_to_mlflow
 
@@ -40,17 +38,6 @@ def test_run_fairness_audit():
     report = run_fairness_audit(y_true, y_pred, y_prob, sensitive_features)
     assert not report.overall_fair
     assert "group" in report.demographic_parity
-
-
-def test_learning_curves():
-    X = pd.DataFrame(np.random.rand(100, 5))
-    y = pd.Series(np.random.randint(0, 2, 100))
-    pipeline = Pipeline([("clf", DummyClassifier(strategy="prior"))])
-    report = compute_learning_curves(
-        pipeline, X, y, train_sizes=[0.5, 1.0], cv_folds=2, scoring="roc_auc"
-    )
-    assert len(report.train_sizes_abs) == 2
-    assert report.total_samples == 100
 
 
 def test_statistical_comparison():

@@ -26,19 +26,18 @@ Public API:
     get_preprocessor()       → unfitted ColumnTransformer (for inspection)
 """
 
-from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import (
     ExtraTreesClassifier,
     GradientBoostingClassifier,
+    HistGradientBoostingClassifier,
     RandomForestClassifier,
 )
 from sklearn.feature_selection import SelectFromModel
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
-from xgboost import XGBClassifier
 
 from src.features.feature_store import (
     engineer_features,
@@ -53,8 +52,7 @@ logger = get_logger(__name__)
 
 ALGORITHM_MAP = {
     "lightgbm": LGBMClassifier,
-    "xgboost": XGBClassifier,
-    "catboost": CatBoostClassifier,
+    "hist_gradient_boosting": HistGradientBoostingClassifier,
     "random_forest": RandomForestClassifier,
     "extra_trees": ExtraTreesClassifier,
     "gradient_boosting": GradientBoostingClassifier,

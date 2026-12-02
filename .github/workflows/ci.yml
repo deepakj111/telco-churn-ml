@@ -103,17 +103,7 @@ jobs:
           restore-keys: poetry-${{ runner.os }}-
 
       - name: Install dependencies
-        run: poetry install --no-interaction
-
-      # DVC pull requires the raw dataset for data validation tests.
-      # If secrets aren't available (e.g. fork PRs), tests that need
-      # the CSV will be skipped via the conftest marker.
-      - name: Pull data with DVC
-        run: |
-          poetry run dvc remote modify origin --local auth basic
-          poetry run dvc remote modify origin --local user ${{ secrets.MLFLOW_TRACKING_USERNAME }}
-          poetry run dvc remote modify origin --local password ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
-          poetry run dvc pull
+        run: poetry install --no-interaction --with dashboard
 
       - name: Run tests with coverage
         run: poetry run pytest tests/ -v --cov=src --cov-report=xml --cov-report=term-missing

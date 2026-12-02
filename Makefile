@@ -8,10 +8,9 @@ help:   ## Show this help menu
 
 setup: install   ## Full first-time setup
 	poetry run pre-commit install
-	poetry run dvc pull
 
 install:   ## Install all dependencies
-	poetry install
+	poetry install --with dev,dashboard
 
 format:   ## Auto-format code with black + isort
 	poetry run black src/ tests/ scripts/ dashboards/
