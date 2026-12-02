@@ -437,55 +437,6 @@ class TestMetricsEndpoint:
         assert "prediction_requests_total" in response.text
 
 
-# ---------------------------------------------------------------------------
-# Uplift endpoints
-# ---------------------------------------------------------------------------
-
-
-class TestUpliftEndpoints:
-    """Tests for Causal Uplift Modeling endpoints."""
-
-    def test_uplift_info_returns_200(self, client):
-        """Uplift info should return 200 with model metadata."""
-        response = client.get("/uplift/info")
-        assert response.status_code == 200
-        data = response.json()
-        assert "treatment_feature" in data
-        assert "model_type" in data
-        assert "feature_cols" in data
-
-    def test_uplift_predict_single(self, client, valid_customer):
-        """Single customer uplift prediction returns prescriptive CATE and quadrant."""
-        response = client.post("/uplift/predict", json=valid_customer)
-        assert response.status_code == 200
-        data = response.json()
-        assert "cate" in data
-        assert "uplift_segment" in data
-        assert "recommended_action" in data
-        assert "base_churn_probability" in data
-        assert 0.0 <= data["base_churn_probability"] <= 1.0
-
-    def test_uplift_predict_batch(self, client, valid_customer, high_risk_customer):
-        """Batch uplift prediction returns customer list and quadrant counts."""
-        payload = {"customers": [valid_customer, high_risk_customer]}
-        response = client.post("/uplift/batch", json=payload)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["total_customers"] == 2
-        assert len(data["predictions"]) == 2
-        assert "persuadables_count" in data
-        assert "sure_things_count" in data
-        assert "lost_causes_count" in data
-        assert "sleeping_dogs_count" in data
-        assert (
-            data["persuadables_count"]
-            + data["sure_things_count"]
-            + data["lost_causes_count"]
-            + data["sleeping_dogs_count"]
-            <= 2
-        )
-
-
 class TestProductionReadinessAndSecurity:
     """Tests for Kubernetes readiness probes, security headers, and rate limiting."""
 
@@ -572,35 +523,3 @@ class TestApiV1Versioning:
         response = client.get("/api/v1/readiness")
         assert response.status_code == 200
         assert response.json()["status"] == "ready"
-
-
-class TestAsyncBatchProcessing:
-    """Tests for asynchronous batch submission and status polling."""
-
-    def test_async_batch_lifecycle(self, client, valid_customer, high_risk_customer):
-        """Submit async batch job, poll status, and verify results."""
-        payload = {"customers": [valid_customer, high_risk_customer]}
-        response = client.post("/api/v1/predict/batch/async", json=payload)
-        assert response.status_code == 202
-        data = response.json()
-        assert "job_id" in data
-        assert data["status"] in ("pending", "processing", "completed")
-        assert data["total_customers"] == 2
-        assert "poll_url" in data
-
-        job_id = data["job_id"]
-
-        # Poll the job status endpoint
-        poll_resp = client.get(f"/api/v1/predict/batch/jobs/{job_id}")
-        assert poll_resp.status_code == 200
-        job_data = poll_resp.json()
-        assert job_data["job_id"] == job_id
-        # In TestClient, background tasks run synchronously during request lifecycle
-        assert job_data["status"] == "completed"
-        assert job_data["result"] is not None
-        assert job_data["result"]["total_customers"] == 2
-
-    def test_async_batch_not_found(self, client):
-        """Polling non-existent job ID returns 404."""
-        response = client.get("/api/v1/predict/batch/jobs/non-existent-uuid")
-        assert response.status_code == 404

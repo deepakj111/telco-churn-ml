@@ -22,8 +22,8 @@ cost_matrix:
   false_positive_cost: 50.0
 
 risk_tiers:
-  high_risk_threshold: 0.55
-  medium_risk_threshold: 0.25
+  high_risk_threshold: 0.60
+  medium_risk_threshold: 0.35
 
 performance_gates:
   min_roc_auc: 0.82
