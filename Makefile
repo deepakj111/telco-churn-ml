@@ -30,19 +30,10 @@ test-unit:   ## Run only unit tests
 test-integration:   ## Run only integration tests
 	poetry run pytest tests/integration/
 
-train:   ## Run full training pipeline
+train:   ## Run training pipeline
 	poetry run python main.py train
 
-pipeline-train:   ## Run automated Prefect production training pipeline
-	poetry run python main.py train
-
-pipeline-retrain:   ## Run drift-triggered champion-challenger retraining pipeline
-	poetry run python main.py retrain
-
-uplift-train:   ## Run Causal Uplift (CATE) modeling experiment
-	poetry run python main.py uplift
-
-benchmark:   ## Run statistical benchmark comparing Tabular models
+benchmark:   ## Run statistical benchmark comparing tabular models
 	poetry run python main.py benchmark
 
 notebooks-exec:   ## Re-execute all research notebooks and update rendered outputs

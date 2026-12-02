@@ -26,28 +26,16 @@ import sys
 
 
 def cmd_train(args: argparse.Namespace) -> None:
-    """Execute the full production training pipeline."""
-    from pipelines.training_pipeline import run_training_pipeline
+    """Execute the production training pipeline."""
+    from src.models.train import run_training_experiment
 
-    print("🚀 Initiating Production Training Pipeline...")
-    result = run_training_pipeline()
-    print("\n✅ Training Pipeline Completed Successfully!")
+    print("Initiating Training Pipeline...")
+    result = run_training_experiment()
+    print("\nTraining Pipeline Completed Successfully!")
     print(f"Optimal Threshold: {result.get('optimal_threshold')}")
-    print(f"Brier Score:       {result.get('brier_score')}")
-    print(f"Fairness Passed:   {result.get('fairness_passed')}")
-    print(f"Pipeline Artifact: {result.get('pipeline_path')}")
-
-
-def cmd_retrain(args: argparse.Namespace) -> None:
-    """Execute the drift-triggered champion-challenger retraining pipeline."""
-    from pipelines.retraining_pipeline import run_retraining_pipeline
-
-    print("🔄 Evaluating Production Drift & Retraining Pipeline...")
-    result = run_retraining_pipeline(force_retrain=args.force)
-    print("\n✅ Retraining Pipeline Execution Complete!")
-    print(f"Retrain Triggered: {result.get('retrain_triggered')}")
-    print(f"Trigger Reasons:   {result.get('reasons')}")
-    print(f"Challenger Promoted: {result.get('promoted')}")
+    print(f"ROC-AUC:           {result.get('roc_auc')}")
+    print(f"PR-AUC:            {result.get('pr_auc')}")
+    print(f"Gates Passed:      {result.get('gates_passed')}")
 
 
 def cmd_monitor(args: argparse.Namespace) -> None:
@@ -101,17 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
 
     # train
-    subparsers.add_parser("train", help="Run automated production training pipeline")
-
-    # retrain
-    parser_retrain = subparsers.add_parser(
-        "retrain", help="Run drift-triggered retraining pipeline"
-    )
-    parser_retrain.add_argument(
-        "--force",
-        action="store_true",
-        help="Force challenger retraining regardless of drift thresholds",
-    )
+    subparsers.add_parser("train", help="Run training pipeline")
 
     # monitor
     parser_monitor = subparsers.add_parser(
@@ -165,7 +143,6 @@ def main() -> None:
 
     commands = {
         "train": cmd_train,
-        "retrain": cmd_retrain,
         "monitor": cmd_monitor,
         "uplift": cmd_uplift,
         "benchmark": cmd_benchmark,
