@@ -20,7 +20,7 @@ poetry run python main.py serve --port 8000
 |---|---|---|---|
 | `api` | `8000` | [`docker/Dockerfile`](../docker/Dockerfile) | FastAPI model serving (`--only main` dependencies) |
 | `dashboard` | `8501` | [`docker/Dockerfile.streamlit`](../docker/Dockerfile.streamlit) | Streamlit prediction & monitoring UI |
-| `mlflow` | `5000` | `ghcr.io/mlflow/mlflow:v2.21.3` | Experiment tracking & model registry |
+| `mlflow` | `5000` | `ghcr.io/mlflow/mlflow:v3.9.0` | Experiment tracking & model registry |
 | `prometheus` | `9090` | `prom/prometheus:v2.45.0` | Metrics scraping (`api:8000/metrics`) |
 | `grafana` | `3000` | `grafana/grafana:10.0.3` | Pre-provisioned monitoring dashboards |
 

@@ -50,8 +50,8 @@ FROM python:3.11-slim AS runtime
 
 # Metadata labels following OCI conventions
 LABEL maintainer="Deepak Jangra" \
-      description="Customer Churn Prediction API — FastAPI + LightGBM" \
-      version="0.1.0"
+      description="telco-churn-ml — FastAPI + LightGBM prediction service" \
+      version="0.2.0"
 
 # Prevent Python from writing .pyc files and buffering stdout/stderr.
 # Unbuffered output is essential for Docker log drivers to capture logs in

@@ -36,8 +36,8 @@ RUN poetry export \
 FROM python:3.11-slim AS runtime
 
 LABEL maintainer="Deepak Jangra" \
-      description="Customer Churn MLOps — Streamlit Dashboard" \
-      version="0.1.0"
+      description="telco-churn-ml — Streamlit prediction and monitoring UI" \
+      version="0.2.0"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -54,10 +54,8 @@ RUN apt-get update && \
 COPY --from=builder /build/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy dashboard and supporting source code
+# Copy dashboard and generated results
 COPY dashboards/ ./dashboards/
-COPY src/ ./src/
-COPY configs/ ./configs/
 COPY results/ ./results/
 
 # Non-root user

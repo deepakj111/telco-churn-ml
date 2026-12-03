@@ -3,8 +3,8 @@
 [![CI Pipeline](https://github.com/deepakj111/telco-churn-ml/actions/workflows/ci.yml/badge.svg)](https://github.com/deepakj111/telco-churn-ml/actions/workflows/ci.yml)
 [![CD Pipeline](https://github.com/deepakj111/telco-churn-ml/actions/workflows/cd.yml/badge.svg)](https://github.com/deepakj111/telco-churn-ml/actions/workflows/cd.yml)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![MLflow](https://img.shields.io/badge/MLflow-2.17+-0194E2.svg?logo=mlflow&logoColor=white)](https://mlflow.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.135+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![MLflow](https://img.shields.io/badge/MLflow-3.0+-0194E2.svg?logo=mlflow&logoColor=white)](https://mlflow.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 
 An end-to-end tabular ML system for predicting subscriber churn on the [IBM Telco Customer Churn dataset](data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv) (`7,043` rows), built around **calibrated probabilities**, **cost-optimal thresholding**, **schema-validated pipelines**, and **production serving**.
