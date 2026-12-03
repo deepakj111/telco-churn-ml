@@ -35,9 +35,6 @@ train:   ## Run training pipeline
 benchmark:   ## Run statistical benchmark comparing tabular models
 	poetry run python main.py benchmark
 
-notebooks-exec:   ## Re-execute all research notebooks and update rendered outputs
-	poetry run python -c "import subprocess, glob; [subprocess.run(['jupyter', 'nbconvert', '--to', 'notebook', '--execute', '--inplace', nb]) for nb in sorted(glob.glob('notebooks/*.ipynb'))]"
-
 serve:   ## Start the FastAPI server locally
 	poetry run uvicorn src.serving.api:app --host 0.0.0.0 --port 8000 --reload
 

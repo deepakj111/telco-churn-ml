@@ -1,11 +1,5 @@
-# Research Notebooks
+# Exploratory Notebook
 
-Exploratory notebooks documenting initial EDA, feature experimentation, algorithm scans, tuning, and error analysis on the Telco Customer Churn dataset:
+- [`01_eda_and_business_analysis.ipynb`](01_eda_and_business_analysis.ipynb): Exploratory data analysis of the IBM Telco Customer Churn dataset (target balance, contract/tenure churn rates, billing patterns).
 
-- [`01_eda_and_business_analysis.ipynb`](01_eda_and_business_analysis.ipynb)
-- [`02_feature_engineering_experiments.ipynb`](02_feature_engineering_experiments.ipynb)
-- [`03a_algorithm_scan.ipynb`](03a_algorithm_scan.ipynb)
-- [`03b_hyperparameter_tuning.ipynb`](03b_hyperparameter_tuning.ipynb)
-- [`03c_champion_evaluation.ipynb`](03c_champion_evaluation.ipynb)
-
-Production training, evaluation, benchmarking, serving, and drift monitoring run outside notebooks via `main.py`.
+Production training, 5-fold cross-validation benchmarking, serving, and drift monitoring are implemented as reproducible Python modules under [`src/`](../src/) and [`scripts/`](../scripts/) and executed via [`main.py`](../main.py).
