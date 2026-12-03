@@ -252,13 +252,10 @@ def _explain_predictions(df: pd.DataFrame) -> list[dict[str, float] | None]:
             base_pipeline.named_steps["preprocessor"].get_feature_names_out()
         )
 
-        shap_values = explainer.shap_values(X_prep)
-        if isinstance(shap_values, list):
-            sv_array = np.asarray(shap_values[1])
-        elif hasattr(shap_values, "values"):
-            sv_array = np.asarray(shap_values.values)
-        else:
-            sv_array = np.asarray(shap_values)
+        explanation = explainer(X_prep)
+        sv_array = np.asarray(explanation.values)
+        if sv_array.ndim == 3:
+            sv_array = sv_array[:, :, 1]
 
         explanations: list[dict[str, float] | None] = []
         for i in range(len(df)):

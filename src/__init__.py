@@ -1,5 +1,3 @@
-"""
-Customer Churn MLOps — Production-grade churn prediction and prescriptive retention.
-"""
+"""telco-churn-ml: Telco customer churn prediction pipeline and serving API."""
 
-__version__ = "1.0.0"
+__version__ = "0.2.0"
